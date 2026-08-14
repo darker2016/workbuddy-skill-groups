@@ -73,7 +73,13 @@ def run_new(
     member_mds = []
     for m in members_spec:
         m_fm = render.make_member_frontmatter(m["id"], m["role"], m.get("triggers", []))
-        m_body = render.make_member_body(m["id"], m["role"], m.get("name", ""), m.get("skills", ""))
+        m_body = render.make_member_body(
+            category=parsed.category,
+            agent_id=m["id"],
+            role=m["role"],
+            name=m.get("name", ""),
+            skills=m.get("skills", ""),
+        )
         member_mds.append((f"{m['id']}.md", m_fm + "\n" + m_body))
 
     readme_md = render.make_readme(

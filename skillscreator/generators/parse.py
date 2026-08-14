@@ -29,6 +29,7 @@ class Template:
 
 # 简易分类启发
 CATEGORY_KEYWORDS = {
+    "lottery": "彩票 足彩 胜负彩 竞彩 世界杯 足彩预测".split(),
     "investment": "投 投资 金融 炒股 基金 股票 估值 投研 期货".split(),
     "content": "写 文案 内容 宣传 创作 稿 文 书 脚本 通讯 周报 邮件".split(),
     "engineering": "开发 工程 代码 前端 后端 网站 应用 系统 部署 dev".split(),
@@ -40,11 +41,13 @@ CATEGORY_KEYWORDS = {
     "health": "健康 健身 减肥 体重 饮食 运动 睡眠 医师 营养师 教练".split(),
     "career": "职业 求职 简历 面试 薪资 跳槽 晋升 就业 跳槽 转行".split(),
     "family": "家庭 育儿 孩子 父母 亲子 婚姻 养育 早教 儿童 宝妈".split(),
+    "voiceover": "口播 演讲 讲稿 逐字稿 PPT讲稿 路演稿 讲课稿 会议演讲".split(),
 }
 
 
 CATEGORY_DEFAULTS = {
-    "investment":      ("投研专家团", "贺知衡", "基金经理"),
+    "lottery":          ("足球彩票预测专家团", "贺知衡", "首席彩票分析师"),
+    "investment":       ("投研专家团", "贺知衡", "基金经理"),
     "content":         ("内容创作专家团", "司远", "创意制片人"),
     "engineering":     ("软件工程专家团", "齐构成", "技术总监"),
     "legal":           ("法律咨询团", "林律师", "首席法律顾问"),
@@ -55,6 +58,7 @@ CATEGORY_DEFAULTS = {
     "health":          ("健康教练专家团", "康宁", "首席健康教练"),
     "career":          ("职业发展专家团", "向前", "职业发展总监"),
     "family":          ("家庭育儿专家团", "林心", "家庭育儿首席顾问"),
+    "voiceover":       ("PPT讲稿口播专家团", "言予", "口播总监"),
     "general":         ("综合专家团", "何执舟", "团队主理"),
 }
 
@@ -106,12 +110,14 @@ def skeleton_members(parsed: ParsedIdea, n: int) -> list:
     """生成 N 个成员的缺省 spec。"""
     cat_roles = {
         "investment": [
-            ("macro-analyst", "宏观策略师", "宏观政策解读"),
-            ("industry-analyst", "产业分析师", "产业链映射"),
-            ("fundamental-analyst", "基本面分析师", "财报研究"),
-            ("valuation-analyst", "估值分析师", "定价建模"),
-            ("risk-manager", "风险经理", "风险评估"),
-            ("technical-analyst", "技术分析师", "量价信号"),
+            ("技术分析师", "量价信号", "量价信号"),
+        ],
+        "lottery": [
+            ("lottery-analyst", "彩票数据分析师", "赔率解读、泊松建模、凯利注码"),
+            ("match-predictor", "比赛预测专家", "球队实力评估、ELO 评分、蒙特卡洛"),
+            ("risk-manager", "风险管理专家", "凯利公式、注码、串关、止损"),
+            ("data-collector", "数据采集员", "历史战绩、赔率、阵容、伤停"),
+            ("report-finalizer", "报告终稿人", "汇总多源产出 → 生成投注建议"),
         ],
         "content": [
             ("creative-strategist", "创意策略师", "品牌定位、情绪板"),
@@ -187,6 +193,13 @@ def skeleton_members(parsed: ParsedIdea, n: int) -> list:
             ("review-reviewer", "设计评审", "评审、走查"),
             ("export-specialist", "导出工程师", "切图、交付"),
         ],
+        "voiceover": [
+            ("ppt-parser", "PPT内容解析师", "逐页拆解+叙事线重构+视觉-口头映射"),
+            ("style-strategist", "风格策略师", "6种风格矩阵(故事/专家/讲课/白话/路演/圆桌)"),
+            ("voice-script-writer", "口播脚本撰写人", "逐页口播稿+金句+时长控制"),
+            ("aigc-detoxer", "去AI味优化师", "AI痕迹检测+人类化替换+人格注入"),
+            ("quality-checker", "质量审核员", "5维度质检(时长/节奏/风格/信息/PPT对齐)"),
+        ],
         "general": [
             ("analyst-1", "分析师", "分析、研究"),
             ("creator-1", "创写人", "内容产出"),
@@ -196,6 +209,12 @@ def skeleton_members(parsed: ParsedIdea, n: int) -> list:
         ],
     }
     phases_pool = {
+        "lottery": [
+            ("数据采集", "历史战绩 + 赔率 + 阵容 + 伤停信息"),
+            ("分析预测", "赔率建模 + 泊松进球 + 蒙特卡洛模拟"),
+            ("风控方案", "凯利公式注码 + 串关策略 + 止损规则"),
+            ("终稿输出", "汇总 → 生成可执行投注建议日报"),
+        ],
         "investment": [
             ("目标确认", "确认分析标的、分析深度、大师阵容"),
             ("并行研究", "各投资哲学家 + 分析师按分工并行输出"),
@@ -266,6 +285,12 @@ def skeleton_members(parsed: ParsedIdea, n: int) -> list:
             ("方案制定", "习惯/沟通/安全/教育 综合方案"),
             ("日常执行", "具体技巧、对话脚本、活动模板"),
             ("评估迭代", "生长发育、情绪行为指标追踪复盘"),
+        ],
+        "voiceover": [
+            ("内容解析 + 风格定位", "PPT解析师拆解页面 + 风格策略师选定口播风格（并行）"),
+            ("口播撰写", "口播脚本撰写人按选定风格逐页生成完整逐字稿"),
+            ("去AI味 + 质检", "去AI味优化师消除AI痕迹 + 质量审核员5维度质检（并行）"),
+            ("终稿汇编", "主理人汇编 → 终版口播稿落盘 + 演讲者朗读建议"),
         ],
         "general": [
             ("准备", "建队、明确目标、确认上下文"),

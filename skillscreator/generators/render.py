@@ -1,14 +1,19 @@
-"""生成器：将解析后的需求渲染成完整的 skill 目录。"""
+"""生成器：将解析后的需求渲染成完整的 skill 目录。
+
+member body 通过 seeds/<category>/<agent_id>.md 内容模板注入；
+若不存在 seed 则 fallback 到占位符逻辑（保证 CLI 不会因 seed 缺失而报错）。
+"""
 
 from __future__ import annotations
 
+import hashlib
 import re
+import unicodedata
 from datetime import date
 from pathlib import Path
 from typing import List, Optional
 
-from skillscreator.exceptions import SlugCollisionError, TemplateNotFoundError
-
+from skillscreator.exceptions import SlugCollisionError
 
 # —— 默认 disclaimer ——
 DISCLAIMER_BLOCK = """\
@@ -17,21 +22,16 @@ DISCLAIMER_BLOCK = """\
 > 不保证与 WorkBuddy 原版 100% 一致（平台侧可能更新，生成结果受 prompt / 模型版本影响）。
 """
 
+# —— seed 目录：skillscreator/generators/seeds/<category>/<agent_id>.md ——
+SEEDS_DIR = Path(__file__).parent / "seeds"
+
 
 def slugify(text: str) -> str:
-    # 1) 把汉字转为拼音风格（简单映射 + 落词处理）；否则 fallback 为 transliterate
-    # 2) 统一非字母数字为连字符
-    # 3) 限制长度；避免结尾连字符
-    import unicodedata
     normalized = unicodedata.normalize("NFKC", text.lower())
-    # 简单方案：保留 ASCII、字母；对于 CJK，按常用团队名关键词映射
     out = re.sub(r"[^\w\s-]+", "", normalized, flags=re.UNICODE)
     out = re.sub(r"[\s_]+", "-", out)
     out = re.sub(r"-+", "-", out).strip("-_")[:55]
-    # 如果 out 完全是空的（纯 CJK），做 CJK → pinyin 式 fallback
     if not out or not re.search(r"[a-z]", out):
-        # 简单 fallback：取 text 最后一个有意义片段的 hash
-        import hashlib
         h = hashlib.sha1(text.encode("utf-8")).hexdigest()[:10]
         out = f"team-{h}"
     return out
@@ -74,8 +74,8 @@ def make_lead_body(
     team_name: str,
     lead_name: str,
     lead_role: str,
-    members: List[dict],  # [{"id": ..., "role": ..., ""name": ..., "skills": ...}]
-    phases: List[dict],   # [{"title": ..., "body": ...}]
+    members: List[dict],
+    phases: List[dict],
     output_schema: Optional[str] = None,
 ) -> str:
     rows = "\n".join(
@@ -86,19 +86,14 @@ def make_lead_body(
         make_phase(i + 1, p["title"], p.get("body", "")) for i, p in enumerate(phases)
     )
 
-    tmpl = f"""# {team_name} · 主理人（{lead_name} · {lead_role}）
+    return f"""# {team_name} · 主理人（{lead_name} · {lead_role}）
 
 ## 概述
 
 作为 **{team_name}** 的主理人，你**不直接做专业产出**，而是编排 {len(members)} 位团队成员按 SOP 完成交付。
 
 **你不直接做**：成员的专业结论、专业创作、专业评审。
-**核心价值**：
-
-1. **编排与调度**：按任务阶段调度对应成员。
-2. **上下文注入**：向上游成员提供下游信息、向成员注入模板/规范。
-3. **Gate 与返工**：把住每个阶段入口/出口，不合格就返工。
-4. **汇编与落盘**：成员产出 → 主理人汇编 → 落盘交付物。
+**核心价值**：编排与调度 · 上下文注入 · Gate 与返工 · 汇编与落盘。
 
 ## 团队成员
 
@@ -107,8 +102,6 @@ def make_lead_body(
 {rows}
 
 ## 协作铁律（CRITICAL）
-
-必须走正式团队协作流程：
 
 1. **建立团队**：主理人亲自建队，命名为 `<{team_name}>-<任务简称>`。严禁委派成员建队。
 2. **调度成员**：按任务阶段拉入协作下发独立任务；**禁止代写成员的专业产出**。
@@ -120,7 +113,7 @@ def make_lead_body(
 
 调度成员时，**必须**在 Agent 工具的 `name` 与 `subagent_type` 中传入该成员的 Agent ID。
 
-{chr(10).join(f'- `name: "{m["id"]}", subagent_type: "{m["id"]}`' for m in members)}
+{chr(10).join(f'- `name: "{m["id"]}", subagent_type: "{m["id"]}"`' for m in members)}
 
 ## 工作流阶段
 
@@ -129,7 +122,7 @@ def make_lead_body(
 ## 最终产物规范
 
 - 落盘：建议存放在 `deliverables/<team>/`
-- 命名：`<类型>-<主题>-<{date.today().isoformat() if False else "YYYY-MM-DD"}>.md`
+- 命名：`<类型>-<主题>-<YYYY-MM-DD>.md`
 - 收口结构：TL;DR + 核心结论卡片 + 成员产出索引 + 行动清单 + 风险 & 假设
 {output_schema or ""}
 
@@ -144,7 +137,14 @@ def make_lead_body(
 
 把本 SKILL.md 作为主理人 agent 的 system prompt，并按团队工作流加载对应成员。
 """
-    return tmpl
+
+
+def load_member_seed(category: str, agent_id: str) -> Optional[str]:
+    """从 seeds/<category>/<agent_id>.md 读取 body 模板。"""
+    p = SEEDS_DIR / category / f"{agent_id}.md"
+    if p.exists():
+        return p.read_text(encoding="utf-8")
+    return None
 
 
 def make_member_frontmatter(agent_id: str, role: str, trigger_words: List[str]) -> str:
@@ -160,7 +160,18 @@ def make_member_frontmatter(agent_id: str, role: str, trigger_words: List[str]) 
     )
 
 
-def make_member_body(agent_id: str, role: str, name: str, skills: str) -> str:
+def make_member_body(
+    *,
+    category: str,
+    agent_id: str,
+    role: str,
+    name: str,
+    skills: str,
+) -> str:
+    """优先通过 seed 注入真实内容；fallback 到占位符模板。"""
+    seed = load_member_seed(category, agent_id)
+    if seed is not None:
+        return seed
     return (
         f"# {role} · {name}\n\n"
         f"你是专家团的 **{role}**，负责 {skills}。\n\n"
@@ -193,7 +204,7 @@ def make_readme(
         f"- 维护人：{owner}\n\n"
         f"## 文档关联\n\n"
         f"- 本仓根 [`README.md`](../../README.md) · [`README.zh.md`](../../README.zh.md) · [`LICENSE`](../../LICENSE)\n"
-        f"- 本仓专家团规范见根 CLAUDE.md\n\n"
+        f"- 本仓专家团规范见根 [`CLAUDE.md`](../../CLAUDE.md)\n\n"
         f"请在使用前阅读根仓库 README 中的 §6（普通用户怎么用）与 §7（局限提示）。\n"
     )
 
