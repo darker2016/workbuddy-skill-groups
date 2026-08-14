@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from skillscreator.exceptions import SlugCollisionError
+from skillscreator.generators import sop
 
 # —— 默认 disclaimer ——
 DISCLAIMER_BLOCK = """\
@@ -76,6 +77,7 @@ def make_lead_body(
     lead_role: str,
     members: List[dict],
     phases: List[dict],
+    category: str = "general",
     output_schema: Optional[str] = None,
 ) -> str:
     rows = "\n".join(
@@ -86,6 +88,19 @@ def make_lead_body(
         make_phase(i + 1, p["title"], p.get("body", "")) for i, p in enumerate(phases)
     )
 
+    # v0.2：品类工作流剧本 → 门禁表 + 成员-阶段映射
+    playbook = sop.category_playbook(category)
+    pb_phases = playbook.get("阶段", [])
+    gate_rows = "\n".join(
+        f"| {i+1} | {p.get('输入', '—')} | {p.get('动作', '—')} | {p.get('产物', '—')} | {p.get('门禁', '—')} |"
+        for i, p in enumerate(pb_phases)
+    ) or "| — | — | — | — | — |"
+    n_phases = max(len(pb_phases), 1)
+    mapping_rows = "\n".join(
+        f"| `{m['id']}` | {m.get('name', '—')} | {m['role']} | Phase {(i % n_phases) + 1}（主） | {m.get('skills', '—')} |"
+        for i, m in enumerate(members)
+    )
+
     return f"""# {team_name} · 主理人（{lead_name} · {lead_role}）
 
 ## 概述
@@ -94,6 +109,8 @@ def make_lead_body(
 
 **你不直接做**：成员的专业结论、专业创作、专业评审。
 **核心价值**：编排与调度 · 上下文注入 · Gate 与返工 · 汇编与落盘。
+
+**行业背景**：{playbook.get('行业背景', '')}
 
 ## 团队成员
 
@@ -119,18 +136,31 @@ def make_lead_body(
 
 {phase_text}
 
+## 阶段门禁（Gate）与产物
+
+| Phase | 输入 | 关键动作 | 产物 | 门禁（不通过则打回） |
+|-------|------|----------|------|----------------------|
+{gate_rows}
+
+## 成员-阶段映射（可调整）
+
+| 成员（Agent ID） | 名字 | 角色 | 主要阶段 | 主要产物 |
+|------------------|------|------|----------|----------|
+{mapping_rows}
+
 ## 最终产物规范
 
 - 落盘：建议存放在 `deliverables/<team>/`
 - 命名：`<类型>-<主题>-<YYYY-MM-DD>.md`
 - 收口结构：TL;DR + 核心结论卡片 + 成员产出索引 + 行动清单 + 风险 & 假设
+- 品类交付物：{playbook.get('交付物约定', '')}
 {output_schema or ""}
 
 ## 处理请求标准流程
 
 1. **判断**：综合性任务 → 走预设 Workflow；单一维度 → 路由直调。
 2. **准备**：建立团队，注入任务上下文。
-3. **执行**：按 Phase 顺序调度成员。
+3. **执行**：按 Phase 顺序调度成员，每个 Gate 出口检查后再推进。
 4. **收口**：汇编 + 格式校验 + 落盘。
 
 ## 使用
@@ -149,12 +179,15 @@ def load_member_seed(category: str, agent_id: str) -> Optional[str]:
 
 def make_member_frontmatter(agent_id: str, role: str, trigger_words: List[str]) -> str:
     trigger_str = "、".join(f'"{w}"' for w in trigger_words)
+    trigger_line = (
+        f"  触发词：{trigger_str}。\n" if trigger_str else "  触发词：由主理人按 SOP 阶段调度激活。\n"
+    )
     return (
         "---\n"
         f"name: {agent_id}\n"
         "description: >-\n"
-        f"  {role}专家。\n"
-        f"  触发词：{trigger_str}。\n"
+        f"  {role}。负责该角色的专业产出，由主理人按阶段调度。\n"
+        f"{trigger_line}"
         "agent_created: true\n"
         "---\n"
     )
@@ -168,23 +201,47 @@ def make_member_body(
     name: str,
     skills: str,
 ) -> str:
-    """优先通过 seed 注入真实内容；fallback 到占位符模板。"""
+    """优先通过 seed 注入真实内容；否则用行业专家 SOP 知识库渲染有深度的正文。"""
     seed = load_member_seed(category, agent_id)
     if seed is not None:
         return seed
-    return (
-        f"# {role} · {name}\n\n"
-        f"你是专家团的 **{role}**，负责 {skills}。\n\n"
-        "## 核心能力\n\n"
-        "1. _(专业能力 1)_\n"
-        "2. _(专业能力 2)_\n"
-        "3. _(专业能力 3)_\n\n"
-        "## 输入规范\n\n"
-        "- 任务来自主理人调度，通常包含上下文 + 明确交付要求。\n\n"
-        "## 输出规范\n\n"
-        f"- 产出标记：`[{role}产出]`\n"
-        "- 结构：TL;DR + 主体 + 依据 + 待确认项\n"
+
+    s = sop.compose_role_sop(category, agent_id, role, skills)
+    steps = "\n\n".join(
+        f"### {title}\n\n{desc}" for title, desc in s["步骤"]
     )
+    return f"""# {role} · {name}
+
+你是专家团的 **{role}**，负责 {s['skills']}。
+
+**职业定位（行业 SOP 视角）**：{s['定位']}
+
+**品类背景**：{s['category_context']}
+
+## 核心能力
+
+{chr(10).join(f"{i}. {c}" for i, c in enumerate(s['核心能力'], 1))}
+
+## 输入规范
+
+{chr(10).join(f"- {x}" for x in s['输入'])}
+
+## 工作流程（行业专家 SOP）
+
+{steps}
+
+## 输出规范
+
+{chr(10).join(f"- {x}" for x in s['输出'])}
+
+## 质量标准（Gate）
+
+{chr(10).join(f"- {x}" for x in s['质量标准'])}
+
+## 常见错误（避免）
+
+{chr(10).join(f"- {x}" for x in s['常见错误'])}
+"""
 
 
 def make_readme(

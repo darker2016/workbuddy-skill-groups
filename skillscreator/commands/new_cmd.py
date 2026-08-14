@@ -67,6 +67,7 @@ def run_new(
         lead_role=final_lead_role,
         members=members_spec,
         phases=phases_spec,
+        category=parsed.category,
     )
     lead_md = lead_fm + "\n" + lead_body
 

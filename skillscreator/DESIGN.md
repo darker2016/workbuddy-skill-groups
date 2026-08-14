@@ -1,5 +1,7 @@
 # skillscreator — 设计稿
 
+> 当前版本：v0.2.0（新增「行业专家 SOP 知识库」，见下方「v0.2：行业 SOP 生成」一节；使用说明见 `skillscreator/README.md`）
+
 ## 一句话定位
 
 > 把"一个想法 / 一个场景 / 一段散漫的需求" → 自动落地成一个**自包含的 Expert Team skill 目录**：主理人 + N 位专家成员 + README.md（带文档关联 + disclaimer），可直接导入 WorkBuddy / Claude Project / Gemini / Coze / Dify / AutoGen / CrewAI 等任何一种 agent 框架。
@@ -161,6 +163,40 @@ python -m skillscreator doctor ./ai-weekly-skills
 # 6. 打包分享
 python -m skillscreator bundle ./ai-weekly-skills ./ai-weekly-skills.zip
 ```
+
+## v0.2：行业 SOP 生成（从"骨架"到"专家"）
+
+v0.1 生成的是占位符骨架；v0.2 起内容从**行业专家真实工作 SOP 角度**编写：
+
+1. **`generators/sop.py`（新增）** —— 行业专家 SOP 知识库：
+   - `FUNCTION_SOPS`：10 类职业职能原型（分析师 / 创作者 / 设计师 / 工程师 / 审核者 /
+     执行者 / 策略师 / 顾问教练 / 采集员 / 终稿人），每类含定位、核心能力、分步工作流程、
+     输出规范、质量标准（Gate）、常见错误。
+   - `ROLE_FUNCTION`：品类角色 → 职能原型映射；未映射角色按关键字推断（`infer_function`）。
+   - `CATEGORY_PLAYBOOKS`：14 个品类的"工作流剧本"——行业背景 + 交付物约定 +
+     带「输入 / 关键动作 / 产物 / 门禁」的阶段表。
+2. **成员正文**：有 seed 用 seed（黄金样例优先）；否则用 SOP 知识库渲染
+   （`render.make_member_body`），保证所有品类都有深度内容。
+3. **主理人正文**：`render.make_lead_body` 新增「阶段门禁（Gate）与产物」表 +
+   「成员-阶段映射」表 + 品类行业背景与交付物约定。
+4. **数据修复**：investment 角色池重建（原为单条错位元组）、education/design 角色名修正。
+
+### 生成链路（v0.2）
+
+```
+parse_idea(raw) → category/team/lead/triggers
+  → skeleton_members(n)          # parse.py 角色池（品类化）
+  → skeleton_phases(n)           # parse.py 阶段池（品类化）
+  → make_lead_frontmatter/body   # render.py + sop.category_playbook（门禁表/映射）
+  → make_member_frontmatter/body # render.py：seed → 否则 sop.compose_role_sop
+  → make_readme
+```
+
+### 扩展 SOP 知识库
+
+- 给角色加 seed：`generators/seeds/<category>/<id>.md`（优先级最高）
+- 调整职能原型 / 品类剧本：编辑 `sop.py`
+- 新增品类：`parse.py`（关键词 + 默认主理人 + 角色池）+ `sop.py`（playbook）
 
 ## 关联 CLAUDE.md / 协作规则
 

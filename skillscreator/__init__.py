@@ -5,5 +5,5 @@ Design doc: ./skillscreator/DESIGN.md
 Single command entry point:  python -m skillscreator new "我的新想法"
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __app_name__ = "skillscreator"

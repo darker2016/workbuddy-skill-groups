@@ -110,7 +110,16 @@ def skeleton_members(parsed: ParsedIdea, n: int) -> list:
     """生成 N 个成员的缺省 spec。"""
     cat_roles = {
         "investment": [
-            ("技术分析师", "量价信号", "量价信号"),
+            ("technical-analyst", "技术分析师", "量价信号、技术指标、形态识别"),
+            ("fundamental-analyst", "基本面分析师", "财务三表、估值模型、行业景气"),
+            ("news-analyst", "新闻分析师", "消息面、政策解读、事件驱动"),
+            ("sentiment-analyst", "情绪分析师", "市场情绪、资金流向、持仓结构"),
+            ("bull-researcher", "多头研究员", "看多逻辑、催化因素、目标价测算"),
+            ("bear-researcher", "空头研究员", "看空逻辑、风险点、下行测算"),
+            ("research-chief", "研究主管", "假设归纳、多空辩论主持、信号汇总"),
+            ("risk-analyst", "风险分析师", "风险评估、仓位建议、止损规则"),
+            ("trader", "交易员", "执行方案、仓位管理、纪律"),
+            ("portfolio-manager", "基金经理", "组合构建、再平衡、业绩归因"),
         ],
         "lottery": [
             ("lottery-analyst", "彩票数据分析师", "赔率解读、泊松建模、凯利注码"),
@@ -167,10 +176,10 @@ def skeleton_members(parsed: ParsedIdea, n: int) -> list:
             ("edu-advisor", "教育资源顾问", "理念辨析、学校选择、课外活动"),
         ],
         "education": [
-            ("diagnostician", "学情诊断师", "学情测评"),
-            ("vocab-builder", " Builder", "词汇语法"),
-            ("skill-coach", "专项教练", "听说读写"),
-            ("mock-examiner", "模考官", "模考 + 复盘"),
+            ("diagnostician", "学情诊断师", "学情测评、分层、薄弱点定位"),
+            ("vocab-builder", "词汇语法教练", "词汇、语法、长难句训练"),
+            ("skill-coach", "专项教练", "听说读写专项突破"),
+            ("mock-examiner", "模考官", "模考命题、评分、复盘"),
         ],
         "marketing": [
             ("strategy-planner", "策略策划师", "营销战略、目标受众"),
@@ -187,11 +196,11 @@ def skeleton_members(parsed: ParsedIdea, n: int) -> list:
             ("report-publisher", "报告发布", "排版、发布"),
         ],
         "design": [
-            ("discovery-analyst", "发现分析师", "用户调研、访谈"),
-            ("design-system-expert", "设计系统师", "Design Token"),
-            ("prototype-maker", "原型 designer", "高保真原型"),
-            ("review-reviewer", "设计评审", "评审、走查"),
-            ("export-specialist", "导出工程师", "切图、交付"),
+            ("discovery-analyst", "用户发现分析师", "用户调研、访谈、场景梳理"),
+            ("design-system-expert", "设计系统师", "Design Token、组件规范"),
+            ("prototype-maker", "原型设计师", "高保真原型、交互说明"),
+            ("design-reviewer", "设计评审师", "评审、走查、反模式检查"),
+            ("export-specialist", "交付工程师", "切图、标注、资产导出"),
         ],
         "voiceover": [
             ("ppt-parser", "PPT内容解析师", "逐页拆解+叙事线重构+视觉-口头映射"),
